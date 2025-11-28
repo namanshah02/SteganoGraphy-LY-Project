@@ -1,0 +1,75 @@
+Integrate three steganography modules into my existing Image Steganography project without changing or breaking its UI, layout, or behavior in any way. The Image Steganography module’s UI must become the universal template for all modules. The Text and Video modules must visually and structurally copy the exact same UI style as the Image module, not their original code’s UI. The Image module is the reference design.
+
+GOAL:
+Integrate:
+
+Image Steganography (existing software)
+
+Text Steganography (code provided)
+
+Video Steganography (VSTM code I will provide)
+
+STRUCTURE AFTER LOGIN:
+After signup/login, show a home page containing:
+• A button for Encrypt
+• A button for Decrypt
+• Under these, keep the same descriptions and explanations already in the current software.
+This page remains unchanged.
+
+When the user clicks Encrypt or Decrypt, show a new module selection page with exactly three buttons:
+• Image Steganography
+• Text Steganography
+• Video Steganography
+
+REQUIREMENTS FOR DESIGN:
+• The Image Steganography UI is the master UI.
+• Text Steganography and Video Steganography must use the exact same UI structure as Image Steganography:
+– Same button shapes
+– Same input layout
+– Same spacing
+– Same card/box container style
+– Same fonts
+– Same flow (upload → embed → download OR input → process → output)
+• Do not use the UI from the Text Steganography or Video code. Only borrow their logic.
+• All three modules must look and behave like variations of the same original Image UI.
+• Maintain full functionality for all three modules.
+
+FUNCTIONALITY RULES:
+Image module:
+• Keep everything unchanged.
+• Keep all IDs, classes, files, routing, and event handling intact unless adding new structured components.
+
+Text module:
+• Integrate ONLY the logic:
+– Encryption
+– AES-GCM
+– Key derivation
+– Payload generation
+– LLM embedding
+– Payload extraction
+– Decryption
+• The UI must mimic the Image module interface structure instead of the text-stego code’s original UI.
+• Place all result outputs inside UI containers identical to Image mode output containers.
+
+Video module:
+• Integrate the logic and workflow from the VSTM code.
+• Replace its original UI with a UI matching Image Steganography exactly.
+
+GENERAL INTEGRATION RULES:
+• Do not break or modify any existing Image Steganography functionality.
+• Rename new elements so they never conflict with existing IDs, functions, or variables.
+• Use isolated JS modules or scoped functions for text and video modules.
+• Maintain full mobile responsiveness identical to the current image interface.
+• Follow current design language exactly (colors, fonts, spacing, card layout, file input styling).
+• Add only minimal CSS if absolutely required.
+
+EXPECTED OUTPUT FROM REPLIT:
+• Updated routing/navigation so Encrypt and Decrypt pages first show the module selection screen.
+• A Text Steganography page that uses the Image UI layout but powered by the provided text-stego logic.
+• A Video Steganography page that uses the Image UI layout but powered by the VSTM logic.
+• Full preservation of image embedding/extraction as it is now.
+• Zero design deviation from the existing Image Steganography UI.
+
+Do not simplify, remove, or redesign anything.
+Do not modify encryption logic in any module.
+Only integrate and unify under the Image UI framework.

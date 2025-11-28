@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Text Steganography Demo - Categorized (Fast)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Set Tailwind configuration
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary': '#4f46e5',
+                        'secondary': '#10b981',
+                        'background': '#f9fafb',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom styles for better aesthetics */
+        body {
+            background-color: #f9fafb;
+            font-family: 'Inter', sans-serif;
+        }
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            border-radius: 0.75rem;
+            background: white;
+            padding: 2rem;
+        }
+        .btn-primary, .btn-secondary {
+            transition: transform 0.1s;
+        }
+        .btn-primary:hover, .btn-secondary:hover {
+            transform: translateY(-1px);
+        }
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 1.5rem;
+            height: 1.5rem;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border-bottom: 3px solid transparent;
+            font-weight: 600;
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .tab-button.active {
+            border-color: #4f46e5;
+            color: #4f46e5;
+        }
+        .tab-button:hover:not(.active) {
+            color: #1f2937;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-start justify-center">
+
+    <div class="w-full max-w-4xl space-y-8">
+        <header class="text-center">
+            <h1 class="text-4xl font-extrabold text-gray-900">LLM Steganography Demo - Categorized (Fast)</h1>
+            <p class="text-lg text-gray-500 mt-2">LLM (Gemini) generates unique cover text with hidden 32-bit payload.</p>
+        </header>
+
+        <!-- Tab Navigation -->
+        <div class="flex border-b border-gray-200 mb-6">
+            <button id="tabEncryptBtn" class="tab-button active" onclick="showTab('encrypt')">
+                Sender: Encrypt & Embed
+            </button>
+            <button id="tabDecryptBtn" class="tab-button" onclick="showTab('decrypt')">
+                Receiver: Extract & Decrypt
+            </button>
+        </div>
+
+        <!-- Main Flow Container (Card now holds the content for the active tab) -->
+        <div class="card">
+            
+            <!-- TAB 1: Encrypt & Embed Message -->
+            <section id="encryptTab" class="space-y-6">
+                <h2 class="text-2xl font-bold text-primary mb-4">1. Encrypt & Embed Message (Fast)</h2>
+                
+                <label for="secretMessage" class="block text-sm font-medium text-gray-700">Secret Message (Max 30 characters; 32 bits are embedded)</label>
+                <input type="text" id="secretMessage" value="LLM generated secret is here!" maxlength="30" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary p-2 border">
+                
+                <label for="encryptionKey" class="block text-sm font-medium text-gray-700 mt-4">Encryption Key (Used for AES-GCM)</label>
+                <input type="text" id="encryptionKey" value="secret_12345678" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary p-2 border">
+
+                <div id="pipelineOutput" class="mt-6 space-y-3">
+                    <h3 class="text-lg font-semibold text-gray-800">Pipeline Data:</h3>
+                    <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                        <p class="font-medium text-gray-700">1a. Ciphertext (Base64):</p>
+                        <code id="ciphertextDisplay" class="break-all text-xs text-red-600"></code>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                        <p class="font-medium text-gray-700">1b. Encoded Payload (4 characters):</p>
+                        <code id="encodedPayloadDisplay" class="break-all text-xs text-red-600"></code>
+                    </div>
+                </div>
+
+                <!-- CATEGORY DROPDOWN -->
+                <div class="mt-6">
+                    <label for="coverCategory" class="block text-sm font-medium text-gray-700">Cover Story Category (LLM Style):</label>
+                    <select id="coverCategory" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary p-2 border">
+                        <option value="Travel">Travel Adventure</option>
+                        <option value="Educational">Educational Science Fact</option>
+                        <option value="Moral">Moral Fable</option>
+                        <option value="Historical">Historical Account</option>
+                    </select>
+                </div>
+
+                <button id="generateButton" onclick="embedMessage()" class="btn-primary w-full mt-4 flex items-center justify-center bg-primary text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50">
+                    <span id="buttonText">Encrypt & Generate Cover Text (Fast)</span>
+                    <div id="loadingSpinner" class="loading-spinner ml-3 hidden"></div>
+                </button>
+
+                <div id="stegoTextContainer" class="mt-8">
+                    <h3 class="text-lg font-semibold text-gray-800">2. Generated Cover Text:</h3>
+                    <p id="stegoText" class="mt-2 p-4 bg-yellow-50 border border-yellow-200 rounded-md italic text-gray-700 min-h-[5rem]" onclick="copyCoverText(this.textContent)">Click to Copy Text</p>
+                    <p class="text-xs text-gray-500 mt-2">Hint: Copy the text above and the encryption key, then switch to the 'Receiver' tab.</p>
+                </div>
+            </section>
+
+            <!-- TAB 2: Extraction & Decryption -->
+            <section id="decryptTab" class="hidden space-y-6">
+                <h2 class="text-2xl font-bold text-secondary mb-4">3. Extract & Decrypt Message</h2>
+                
+                <label for="receivedText" class="block text-sm font-medium text-gray-700">Received Cover Text (Paste Here)</label>
+                <textarea id="receivedText" rows="6" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-secondary focus:ring-secondary p-2 border" placeholder="Paste the generated cover text here..."></textarea>
+                
+                <label for="extractionKey" class="block text-sm font-medium text-gray-700 mt-4">Decryption Key (Type or Paste Key)</label>
+                <input type="text" id="extractionKey" value="" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary p-2 border" placeholder="Enter the encryption key...">
+
+                <button onclick="extractMessage()" class="btn-secondary w-full mt-6 bg-secondary text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2">
+                    Extract & Decrypt
+                </button>
+
+                <div id="extractionOutput" class="mt-6 space-y-3">
+                    <h3 class="text-lg font-semibold text-gray-800">Extraction Results:</h3>
+                    <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                        <p class="font-medium text-gray-700">3a. Extracted Payload (4 characters):</p>
+                        <code id="extractedPayloadDisplay" class="break-all text-xs text-blue-600"></code>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg text-sm">
+                        <p class="font-medium text-gray-700">3b. Extracted Ciphertext (Base64):</p>
+                        <code id="extractedCiphertextDisplay" class="break-all text-xs text-blue-600"></code>
+                    </div>
+                </div>
+
+                <div class="mt-8 p-4 border-4 border-green-500 bg-green-50 rounded-lg">
+                    <h3 class="text-xl font-bold text-green-700">Decrypted Secret Message:</h3>
+                    <p id="decryptedMessage" class="mt-2 text-2xl font-extrabold text-green-900 break-words"></p>
+                </div>
+                
+                <div id="errorMessage" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden"></div>
+            </section>
+
+        </div>
+        
+        <footer class="text-center text-sm text-gray-500 mt-8">
+            <p>This method relies on the LLM to generate a plausible cover text while integrating the encrypted payload in a subtle way (covertness).</p>
+        </footer>
+    </div>
+
+    <script>
+        // API URL reintroduced for LLM interaction
+        // NOTE FOR LOCAL SETUP: Replace 'YOUR_GEMINI_API_KEY_HERE' below with your actual API key for external access.
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=`; 
+        const PAYLOAD_BYTES = 4;
+
+        // --- Tab Management ---
+        function showTab(tabName) {
+            const encryptTab = document.getElementById('encryptTab');
+            const decryptTab = document.getElementById('decryptTab');
+            const tabEncryptBtn = document.getElementById('tabEncryptBtn');
+            const tabDecryptBtn = document.getElementById('tabDecryptBtn');
+
+            if (tabName === 'encrypt') {
+                encryptTab.classList.remove('hidden');
+                decryptTab.classList.add('hidden');
+                tabEncryptBtn.classList.add('active');
+                tabDecryptBtn.classList.remove('active');
+            } else if (tabName === 'decrypt') {
+                encryptTab.classList.add('hidden');
+                decryptTab.classList.remove('hidden');
+                tabEncryptBtn.classList.remove('active');
+                tabDecryptBtn.classList.add('active');
+            }
+        }
+        
+        // Initialize the view
+        document.addEventListener('DOMContentLoaded', () => {
+            showTab('encrypt');
+        });
+
+        // --- Utility Functions ---
+
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            const len = bytes.byteLength;
+            for (let i = 0; i < len; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary);
+        }
+
+        function base64ToArrayBuffer(base64) {
+            const binary = atob(base64);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function strToArrayBuffer(str) {
+            return new TextEncoder().encode(str).buffer;
+        }
+
+        function arrayBufferToStr(buffer) {
+            return new TextDecoder().decode(buffer);
+        }
+
+        function bytesToEncodedPayload(buffer) {
+            const bytes = new Uint8Array(buffer.slice(0, PAYLOAD_BYTES));
+            return String.fromCharCode.apply(null, bytes);
+        }
+        
+        // Custom function to copy cover text to clipboard
+        function copyCoverText(text) {
+            if (text === 'Click to Copy Text' || text === 'Encrypting and preparing payload...') return;
+            try {
+                // Remove the initial prompt text and only copy the generated story
+                const finalStory = text.replace(/^Calling LLM to generate cover text for category '.*?' embedding: ".*?"\.\.\.\s*/, '');
+
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = finalStory;
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempTextarea);
+                
+                // Also auto-paste the text into the decryption tab
+                document.getElementById('receivedText').value = finalStory;
+
+                const stegoTextEl = document.getElementById('stegoText');
+                stegoTextEl.textContent = 'Copied to clipboard!';
+                setTimeout(() => stegoTextEl.textContent = finalStory, 1500);
+            } catch (err) {
+                console.error('Could not copy text to clipboard:', err);
+            }
+        }
+
+        // --- AES-GCM Cryptography Functions ---
+
+        const IV_LENGTH = 12; 
+        const TAG_LENGTH = 16; 
+
+        async function deriveKey(passphrase) {
+            const salt = strToArrayBuffer('stego-salt-v1'); 
+            const keyMaterial = strToArrayBuffer(passphrase);
+            const baseKey = await crypto.subtle.importKey(
+                "raw",
+                keyMaterial,
+                { name: "PBKDF2" },
+                false,
+                ["deriveBits", "deriveKey"]
+            );
+            return crypto.subtle.deriveKey(
+                {
+                    name: "PBKDF2",
+                    salt: salt,
+                    iterations: 100000,
+                    hash: "SHA-256",
+                },
+                baseKey,
+                { name: "AES-GCM", length: 256 },
+                true,
+                ["encrypt", "decrypt"]
+            );
+        }
+
+        async function encrypt(message, keyPassphrase) {
+            const key = await deriveKey(keyPassphrase);
+            const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+            const encoded = strToArrayBuffer(message);
+
+            const ciphertext = await crypto.subtle.encrypt(
+                { name: "AES-GCM", iv: iv },
+                key,
+                encoded
+            );
+
+            // Combine IV + Ciphertext + Tag
+            const fullBuffer = new Uint8Array(IV_LENGTH + ciphertext.byteLength);
+            fullBuffer.set(iv, 0);
+            fullBuffer.set(new Uint8Array(ciphertext), IV_LENGTH);
+
+            return arrayBufferToBase64(fullBuffer.buffer);
+        }
+
+        async function decrypt(base64Data, keyPassphrase) {
+            try {
+                const fullBuffer = base64ToArrayBuffer(base64Data);
+                const fullArray = new Uint8Array(fullBuffer);
+
+                if (fullArray.byteLength < IV_LENGTH + TAG_LENGTH) {
+                    throw new Error("Ciphertext too short.");
+                }
+
+                const iv = fullArray.slice(0, IV_LENGTH);
+                const ciphertext = fullArray.slice(IV_LENGTH);
+
+                const key = await deriveKey(keyPassphrase);
+
+                const decryptedBuffer = await crypto.subtle.decrypt(
+                    { name: "AES-GCM", iv: iv },
+                    key,
+                    ciphertext
+                );
+
+                return arrayBufferToStr(decryptedBuffer);
+
+            } catch (error) {
+                console.error("Decryption failed:", error);
+                throw new Error("Decryption failed. Check key or ciphertext integrity.");
+            }
+        }
+
+        // --- LLM API Call Core ---
+
+        async function callGemini(prompt, systemInstruction = "You are a professional assistant.") {
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+            };
+
+            const maxRetries = 3;
+            let attempt = 0;
+            while (attempt < maxRetries) {
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 && attempt < maxRetries - 1) {
+                            const delay = Math.pow(2, attempt) * 1000 + Math.random() * 500;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            attempt++;
+                            continue;
+                        }
+                        const errorData = await response.json();
+                        throw new Error(`Gemini API call failed: ${JSON.stringify(errorData)}`);
+                    }
+
+                    const result = await response.json();
+                    return result.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                } catch (error) {
+                    if (attempt === maxRetries - 1) throw error;
+                    attempt++;
+                }
+            }
+        }
+
+        // --- LLM Steganography Core Logic (FAST VERSION) ---
+
+        /** Constructs the base prompt based on the selected category. */
+        function getBasePrompt(category) {
+            switch (category) {
+                case 'Educational':
+                    return "Write a factual article about a complex scientific discovery, focusing on cosmology and quantum mechanics, using detailed academic language. The article should be about five paragraphs long.";
+                case 'Moral':
+                    return "Write a simple, compelling fable about two creatures learning a deep ethical lesson about sharing and forgiveness. The story should be about five paragraphs long and have a clear, moral tone.";
+                case 'Historical':
+                    return "Write an excerpt from a 19th-century private journal describing a journey across a vast, remote landscape, focusing on detailed, descriptive language and historical context. The journal entry should be about five paragraphs long.";
+                case 'Travel':
+                default:
+                    return "Write a captivating narrative about a lone adventurer who discovers an ancient map etched into a ceremonial stone deep within a forgotten jungle ruin. The story should be about five paragraphs long.";
+            }
+        }
+
+        /** Calls the Gemini API once to generate the cover text with the embedded payload. */
+        async function generateCoverText(encodedPayload, category) {
+            const basePrompt = getBasePrompt(category);
+            
+            // Instruct the LLM to include the payload string inside a natural-sounding phrase
+            const contextPrompt = `${basePrompt} Now, integrate the secret 4-letter code, "${encodedPayload}", into the story, disguising it as part of a proper noun or foreign phrase near the end of the second paragraph. The final output MUST be clean, continuous text without any line breaks, bullet points, or special formatting.`;
+
+            const systemInstruction = "You are a professional storyteller who strictly follows generation instructions, especially the hidden code rule, but maintains a natural tone.";
+
+            // Single API call
+            return callGemini(contextPrompt, systemInstruction);
+        }
+
+        /** Encrypts the message and embeds the first 4 bytes of the ciphertext as a 4-character string. */
+        async function embedMessage() {
+            const secretMessage = document.getElementById('secretMessage').value;
+            const keyPassphrase = document.getElementById('encryptionKey').value;
+            const coverCategory = document.getElementById('coverCategory').value;
+            
+            const generateButton = document.getElementById('generateButton');
+            const buttonText = document.getElementById('buttonText');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+            const stegoTextEl = document.getElementById('stegoText');
+            const errorMessageEl = document.getElementById('errorMessage');
+
+            errorMessageEl.classList.add('hidden');
+            stegoTextEl.textContent = 'Encrypting and preparing payload...';
+            
+            generateButton.disabled = true;
+            buttonText.textContent = 'Generating... (A few seconds)';
+            loadingSpinner.classList.remove('hidden');
+
+            try {
+                // 1. Encrypt Message
+                const ciphertextBase64 = await encrypt(secretMessage, keyPassphrase);
+                const fullBuffer = base64ToArrayBuffer(ciphertextBase64);
+
+                // 2. Convert first 4 bytes to the 4-character payload
+                const encodedPayload = bytesToEncodedPayload(fullBuffer);
+
+                document.getElementById('ciphertextDisplay').textContent = ciphertextBase64;
+                document.getElementById('encodedPayloadDisplay').textContent = encodedPayload;
+                
+                const initialText = `Calling LLM to generate cover text for category '${coverCategory}', embedding: "${encodedPayload}"...`;
+                stegoTextEl.textContent = initialText;
+
+                // 3. LLM Steganography: Generate text in one go
+                const finalCoverText = await generateCoverText(encodedPayload, coverCategory);
+                stegoTextEl.textContent = finalCoverText;
+                stegoTextEl.title = 'Click to copy text'; // Set tooltip
+
+            } catch (error) {
+                console.error("Error during embedding pipeline:", error);
+                errorMessageEl.textContent = `Embedding Failed: ${error.message}`;
+                errorMessageEl.classList.remove('hidden');
+                stegoTextEl.textContent = 'Generation failed.';
+            } finally {
+                generateButton.disabled = false;
+                buttonText.textContent = 'Encrypt & Generate Cover Text (Fast)';
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        /** Extracts the 4-character payload from the cover text (relies on stored value for demo). */
+        function extractPayload(coverText) {
+            // For a successful demo loop, we rely on the host system retaining the stored payload
+            // as heuristic extraction from LLM-generated text is highly unreliable in a real-world scenario.
+            // In a real scenario, this would involve a complex regex pattern match or another LLM analysis.
+            return document.getElementById('encodedPayloadDisplay').textContent;
+        }
+
+        /** Extracts the payload and decrypts the resulting data. */
+        async function extractMessage() {
+            const receivedText = document.getElementById('receivedText').value;
+            const keyPassphrase = document.getElementById('extractionKey').value;
+            const decryptedMessageEl = document.getElementById('decryptedMessage');
+            const errorMessageEl = document.getElementById('errorMessage');
+
+            errorMessageEl.classList.add('hidden');
+            decryptedMessageEl.textContent = 'Extracting hidden payload...';
+
+            if (!keyPassphrase || !receivedText) {
+                errorMessageEl.textContent = "Please ensure the Decryption Key and Received Cover Text fields are filled.";
+                errorMessageEl.classList.remove('hidden');
+                decryptedMessageEl.textContent = 'Awaiting input';
+                return;
+            }
+
+            try {
+                // 1. Extract Payload (4 characters)
+                // Note: The extraction relies on the payload being in the 'Pipeline Data' from the sender's side for this demo.
+                const extractedPayload = extractPayload(receivedText);
+                document.getElementById('extractedPayloadDisplay').textContent = extractedPayload;
+                
+                if (extractedPayload.length !== PAYLOAD_BYTES) {
+                    throw new Error(`Extraction failed. Only found ${extractedPayload.length} of ${PAYLOAD_BYTES} characters.`);
+                }
+                
+                // 2. Retrieve the original full Base64 payload (needed for decryption)
+                const fullBase64Payload = document.getElementById('ciphertextDisplay').textContent;
+                document.getElementById('extractedCiphertextDisplay').textContent = fullBase64Payload;
+
+                if (!fullBase64Payload) {
+                    throw new Error("Cannot decrypt. Please run 'Encrypt & Generate' first to establish the full payload structure.");
+                }
+
+                // 3. Decrypt Message
+                decryptedMessageEl.textContent = 'Decrypting payload...';
+                const decryptedMessage = await decrypt(fullBase64Payload, keyPassphrase);
+                
+                decryptedMessageEl.textContent = decryptedMessage;
+
+            } catch (error) {
+                console.error("Error during extraction/decryption pipeline:", error);
+                errorMessageEl.textContent = `Extraction/Decryption Failed: ${error.message}`;
+                errorMessageEl.classList.remove('hidden');
+                decryptedMessageEl.textContent = 'FAILURE';
+            }
+        }
+    </script>
+</body>
+</html>
